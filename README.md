@@ -1,61 +1,41 @@
-# ArmsBank 本地数据站
+# ArmsBank：灰烬战线数据检索与展示系统
 
-用 **Flask + PostgreSQL** 复刻 <https://arms-bank.com/>（灰烬战线情报枢纽）的机体数据查询站：
-266 名角色、552 台机体、28 个职能、15 组性格插件、33 组知性框架、495 组敌人（5265 个型号）、
-74 组阿兹班石（90 条）、730 条机体弹药。
+本项目使用 **Flask + PostgreSQL**，将《灰烬战线》角色、机体及相关数据整理为本地可查询的数据站。数据以随项目提供的 CSV 快照为准，可在本机运行，也可用 Docker 或 Render 部署；部署步骤见 [DEPLOY.md](DEPLOY.md)。
 
-支持五个分区检索、**按角色名或技能名模糊搜索**、角色库四维分组筛选、职能切换、
-面板数值实时计算、立绘（Normal / Battle）切换、技能描述展开，以及插件 / 框架 / 敌人 / 阿兹班石抽屉详情。
+当前数据规模：266 名角色、552 台机体、28 个职能、15 组性格插件、33 组知性框架、495 组敌人（5265 个型号）、74 组阿兹班石（90 条）和 730 条机体弹药。
 
-目录按职责分成三块：`backend/`（后端）、`frontend/`（前端）、`data/`（数据），
-运行用项目自带的 `.venv/`。这份 README 是项目唯一的说明文档。
+系统包含五类独立检索、角色名/编号/机体/技能模糊搜索、五维筛选、面板排序、角色详情与面板计算、立绘/技能/历史展示、背景音乐播放器，以及格纳库统计图表。支持白天/黑夜主题。
 
 ## 一、目录结构
 
 ```
 armsbank_app/
-├─ backend/                     ← 后端
-│  ├─ app.py                    全部后端：路由 / SQL / 自动建表
-│  └─ sql/                      建库脚本（从项目根目录用 psql 跑）
-│     ├─ 01_schema_base.sql     4 张基础表 + 灌数据 + 派生 arms_jobs
-│     ├─ 02_arms_equip.sql      arms_equip 建表 + 552 行
-│     ├─ 03_arms_images.sql     arms_images 建表 + 552 行
-│     ├─ 04_arms_skills.sql     arms_skills 建表 + 6833 行
-│     ├─ 05_plugins_frameworks.sql  plugins + frameworks 建表与灌数
-│     └─ 06_azban_skills.sql      azban_skills 建表 + 317 条阿兹班石技能效果
-├─ frontend/                    ← 前端
-│  ├─ templates/                base.html / index.html / character.html
-│  └─ static/app.css            全部样式
-├─ data/                        ← 数据
-│  ├─ armsbank_角色表.csv        266 行
-│  ├─ armsbank_机体表.csv        552 行（主力表）
-│  ├─ armsbank_职能表.csv         28 行
-│  ├─ armsbank_兵装表.csv        552 行（→ arms_equip）
-│  ├─ armsbank_立绘图.csv        552 行（→ arms_images，只存文件名）
-│  ├─ armsbank_技能表.csv       6833 行（→ arms_skills）
-│  ├─ armsbank_插件表.csv         75 行（→ plugins）
-│  ├─ armsbank_框架表.csv        109 行（→ frameworks）
-│  ├─ armsbank_敌人表.csv       5265 行（→ enemies）
-│  ├─ armsbank_敌人技能表.csv    2052 行（→ enemy_skills）
-│  ├─ armsbank_阿兹班石表.csv      90 行（→ azbans）
-│  ├─ armsbank_机体弹药表.csv     730 行（→ arms_ammo）
-│  ├─ arms_images/              1091 张角色立绘（Normal / Battle，webp）
-│  ├─ enemy_art/                194 张敌人战斗贴图（webp）
-│  ├─ music/                    56 个背景音乐（wav，命名「编号_名称.wav」）
-│  └─ history/                  角色历史档案（目前 28 组）
-│     ├─ pic/                   历史图片（DOLxxxx.jpg）
-│     └─ txt/                   历史描述（DOLxxxx.txt）
-├─ requirements.txt             依赖清单（Flask 3.1 + psycopg 3.3）
-├─ .venv/                       运行环境（Flask 3.1 + psycopg 3.3）
+├─ backend/
+│  ├─ app.py                    Flask 路由、查询、面板数据与 CSV 补表逻辑
+│  ├─ bootstrap.py              创建并初始化 characters / arms / jobs / arms_jobs
+│  ├─ seed_source.py            初始化 source / arms_source 溯源表
+│  └─ sql/                      PostgreSQL 建表与数据脚本（01–07）
+├─ frontend/
+│  ├─ templates/                base / index / character / stats / help 页面
+│  └─ static/app.css            页面样式、白天/黑夜主题及响应式布局
+├─ data/
+│  ├─ armsbank_*.csv            角色、机体、职能、技能、装备、敌人等结构化快照
+│  ├─ arms_images/              立绘文件（Normal / Battle，webp）
+│  ├─ enemy_art/                敌人战斗贴图（webp）
+│  ├─ bg/                       页面白天/黑夜背景图（11 张 webp）
+│  ├─ nation/                   角色详情学联背景（6 张 webp）
+│  ├─ music/                    背景音乐（当前 62 个 mp3）
+│  └─ history/
+│     ├─ pic/                   历史图片（当前 227 张）
+│     └─ txt/                   历史文字（当前 237 份）
+├─ requirements.txt             Flask、psycopg、gunicorn 依赖
+├─ wsgi.py                      Gunicorn / Render / Docker 的 WSGI 入口
+├─ Dockerfile / docker-compose.yml / render.yaml
+├─ DEPLOY.md                    Docker、Render 与服务器部署说明
 └─ README.md                    本文件
 ```
 
-> 立绘和敌人贴图都不入库：库里只存文件名，`/img/<文件名>` 与 `/enemy_art/<文件名>`
-> 直接从 `data/arms_images/`、`data/enemy_art/` 读磁盘。
->
-> 音乐和历史档案同理，**不建表**：它们是一批按文件名就能定位到资源的静态文件
-> （`001_Comfy.wav`、`DOL1001.jpg`），放进数据库只会让备份变大、还得维护路径字段。
-> 沿用「二进制资源只存路径、数据库存结构化数据」的划分。
+`.venv/` 是本地虚拟环境，已由 `.gitignore` 排除；首次使用时按下文创建。立绘、敌人贴图、页面背景、音乐和历史档案都作为静态文件从 `data/` 读取，不存入 PostgreSQL；数据库保存结构化数据及对应文件名/ID。
 
 ---
 
@@ -63,100 +43,96 @@ armsbank_app/
 
 - Python 3.10+
 - PostgreSQL 13+
-- 依赖：`pip install -r requirements.txt`（Flask 3.1、psycopg 3.3）
+- 依赖：`pip install -r requirements.txt`（Flask 3.1.3、psycopg 3.3.6、gunicorn 23）
 
 ---
 
-## 三、建库（两种方式，选一种）
+## 三、数据库初始化
 
-> 已经有库、只想更新表和数据的，跳过这一节：`python backend/app.py` 启动时会自动补齐
-> `plugins` / `frameworks` / `enemies` / `enemy_skills` / `azbans` / `arms_ammo`，
-> 以及 `arms_equip` / `arms_images` / `arms_skills` 缺的部分。
+先启动 PostgreSQL，并创建数据库 `armsbank_db`。数据库连接默认使用本机 `localhost:5432`、用户 `postgres`；如本机认证需要密码，请设置 `ARMSBANK_DB_PASSWORD`。
 
-### 方式 A：一条脚本全建好（推荐）
+### 方式 A：Python + CSV（推荐，无需 psql）
+
+在项目根目录执行（先按第四节创建 `.venv` 并安装依赖）：
+
+```powershell
+.venv\Scripts\python.exe backend\bootstrap.py
+.venv\Scripts\python.exe backend\seed_source.py  # 建立数据来源与机体溯源表
+```
+
+`bootstrap.py` 创建并灌入四张基础表：`characters`、`arms`、`jobs`、`arms_jobs`。`seed_source.py` 会建立 `source` / `arms_source`，记录来源版本及机体来源关系。
+
+### 方式 B：使用 psql 脚本
+
+在项目根目录按顺序运行：
 
 ```bash
 createdb -U postgres armsbank_db
-
-# 必须在 armsbank_app/ 目录下执行：\copy 的相对路径以 psql 当前目录为准
 psql -d armsbank_db -U postgres -f backend/sql/01_schema_base.sql
 psql -d armsbank_db -U postgres -f backend/sql/02_arms_equip.sql
 psql -d armsbank_db -U postgres -f backend/sql/03_arms_images.sql
 psql -d armsbank_db -U postgres -f backend/sql/04_arms_skills.sql
 psql -d armsbank_db -U postgres -f backend/sql/05_plugins_frameworks.sql
 psql -d armsbank_db -U postgres -f backend/sql/06_azban_skills.sql
+psql -d armsbank_db -U postgres -f backend/sql/07_source.sql
 ```
 
-脚本结尾自带自检，正常情况下应输出：
+`01_schema_base.sql` 使用 psql 的 `\copy`，请从项目根目录执行，确保相对 CSV 路径正确。脚本结尾包含数据量核对。
 
-| 表 | 行数 |
-| --- | --- |
-| characters | 266 |
-| arms | 552 |
-| jobs | 28 |
-| arms_jobs | 1179 |
-| arms_equip | 552 |
-| arms_images | 552 |
-| arms_skills | 6833 |
-| plugins | 75（15 个基础名 × 5 档） |
-| frameworks | 109（33 个基础名） |
-| azban_skills | 317（阿兹班石涉及的技能名） |
+### 应用自动补建的数据表
 
-> 敌人两张表（`enemies` / `enemy_skills`）没放进 sql/——5265 行 INSERT 太笨重。
-> 它们和其它「后建表」一样，**第一次访问敌人分区时由 CSV 自动建表灌数**，见方式 B。
-> 阿兹班石（`azbans`）与机体弹药（`arms_ammo`）同理：都是应用首次启动时按 CSV 建表，
-> 不需要跑 SQL；`arms_ammo` 主键是 `(armsid, ammo)`，一台机体可以带两种弹。
+启动后，首页会请求 `/api/overview`。应用发现 CSV 驱动的表缺失时，会按需建表并导入数据，包括兵装、立绘映射、机体技能、插件、框架、敌人、敌人技能、阿兹班石和机体弹药。导入使用冲突忽略，重复访问不会重复插入。
 
-### 方式 B：只建基础表，后三张交给应用
-
-只跑 `01_schema_base.sql`，然后直接启动应用——
-`arms_equip` / `arms_images` / `arms_skills` / `plugins` / `frameworks` / `enemies` / `enemy_skills` /
-`azbans` / `arms_ammo`
-会在**第一次访问对应分区时自动建表并灌数**
-（`to_regclass()` 探测 → `CREATE TABLE IF NOT EXISTS` → `INSERT … ON CONFLICT DO NOTHING`）。
-这样换机器、换库都不会因为缺表报 500。
+`azban_skills` 没有对应 CSV，不会由应用自动创建；运行 `06_azban_skills.sql` 后，阿兹班石抽屉中的技能效果才可查询。数据溯源表可通过 `07_source.sql` 或 `backend/seed_source.py` 初始化。
 
 ---
 
 ## 四、启动
 
-```bash
-# Linux / macOS
-export ARMSBANK_DB_PASSWORD=你的密码
+新环境按下列步骤启动；若已按上一节初始化过数据库，可跳过两条 `bootstrap.py` / `seed_source.py` 命令。Windows PowerShell 示例：
 
-# Windows (cmd)
-set ARMSBANK_DB_PASSWORD=你的密码
+```powershell
+cd C:\Users\example_one\Desktop\database\armsbank_app
+py -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 
+# PostgreSQL 需要密码时设置；若本机使用 trust / pgpass 认证，可省略
+$env:ARMSBANK_DB_PASSWORD = "你的密码"
+
+.venv\Scripts\python.exe backend\bootstrap.py
+.venv\Scripts\python.exe backend\seed_source.py
 .venv\Scripts\python.exe backend\app.py
-# 打开 http://127.0.0.1:5000
-# （在项目根目录 armsbank_app/ 下执行；模板、静态文件、数据都按绝对路径找）
 ```
 
-连接参数都可以用环境变量覆盖（默认连本机）：
+打开 <http://127.0.0.1:5000>。`backend/app.py` 是本机开发服务器入口；部署环境使用 `wsgi:application`，WSGI 入口默认会尝试初始化基础表。生产部署不要使用 Flask 的开发服务器，Docker / Render 用法见 [DEPLOY.md](DEPLOY.md)。
 
-| 变量 | 默认值 |
+### 数据库连接配置
+
+连接参数通过环境变量覆盖，默认连接本机数据库：
+
+| 变量 | 默认值 / 说明 |
 | --- | --- |
 | `ARMSBANK_DB_HOST` | `localhost` |
 | `ARMSBANK_DB_PORT` | `5432` |
 | `ARMSBANK_DB_NAME` | `armsbank_db` |
 | `ARMSBANK_DB_USER` | `postgres` |
-| `ARMSBANK_DB_PASSWORD` | 无（必须设置） |
-| `PORT` | `5000` |
+| `ARMSBANK_DB_PASSWORD` | 未设置时交给 PostgreSQL 客户端按本机认证配置处理 |
+| `PORT` | `5000`（开发服务器）；部署入口按平台配置 |
+| `ARMSBANK_AUTO_BOOTSTRAP` | WSGI 入口默认 `1`；设为 `0` 可关闭自动初始化 |
+| `ARMSBANK_DATA_DIR` | 基础 CSV 目录，默认 `data/` |
 
-### 立绘（可选）
+### 静态资源目录
 
-立绘图片**不入库**（1091 张 webp 共约 127 MB，进库会拖慢备份），库里只存文件名，
-由 `/img/<文件名>` 从磁盘读取。图片就在 `data/arms_images/`（1091 张，约 127 MB），
-和敌人贴图 `data/enemy_art/` 并排；想用别的目录就设置：
+默认资源都在 `data/`。需要把资源放到其它目录时，可用以下环境变量覆盖；这些文件缺失时，相应图片/音乐/历史内容无法显示，其它查询功能仍可运行。
 
-```bash
-# Linux / macOS
-export ARMSBANK_IMAGE_DIR=/path/to/arms_images/images
-# Windows (cmd)
-set ARMSBANK_IMAGE_DIR=C:\path\to\arms_images\images
-```
-
-不设置也能用，只是页面不显示图（其余功能不受影响）。
+| 环境变量 | 默认目录 |
+| --- | --- |
+| `ARMSBANK_IMAGE_DIR` | `data/arms_images/` |
+| `ARMSBANK_ENEMY_ART_DIR` | `data/enemy_art/` |
+| `ARMSBANK_BG_DIR` | `data/bg/` |
+| `ARMSBANK_NATION_DIR` | `data/nation/` |
+| `ARMSBANK_MUSIC_DIR` | `data/music/` |
+| `ARMSBANK_HISTORY_DIR` | `data/history/` |
 
 ---
 
@@ -164,33 +140,27 @@ set ARMSBANK_IMAGE_DIR=C:\path\to\arms_images\images
 
 | 页面 / 接口 | 说明 |
 | --- | --- |
-| `/` | 首页顶部五个分区：**角色 266 ｜ 性格插件 15 ｜ 知性框架 33 ｜ 敌人 495 ｜ 阿兹班石 74**，点哪个就在哪个分区里查 |
-| `/?nation=&body=&arms=&ammo=` | 角色库的分组筛选：学联 / 轻中重型 / 兵种 / 弹药，可叠加，选中的条件会写进地址栏 |
-| `/?cat=plugin&q=` | 性格插件分区；搜索**只匹配插件名称**，按基础名合并成 15 张卡 |
-| `/?cat=framework&q=` | 知性框架分区；搜索**只匹配框架名称**，按基础名合并成 33 张卡 |
-| `/c/<charid>` | 角色详情：默认显示**改型**（无改型则原型）的第一个职能 |
-| `GET /api/search?q=` | 模糊搜索：角色名 / 编号 / 机体名 + 机体上的**专属·DOLLS·改造技能名** |
-| `GET /api/character/<charid>` | 单个角色的全部机体 + 职能 + 技能 |
-| `GET /api/jobs` | 全部职能 |
-| `GET /api/plugins?q=` | 性格插件（75 条按基础名合并成 15 组，含 Ⅰ~Ⅴ 各档） |
-| `GET /api/frameworks?q=` | 知性框架（109 条按基础名合并成 33 组） |
-| `GET /api/enemies?q=` | 敌人（5265 条按基础名合并成 495 组） |
-| `GET /api/azbans?q=` | 阿兹班石（90 条按基础名合并成 74 组，通用的在前、专属的在后） |
-| `GET /api/overview` | 各类数据条数（用于首页提示数据是否就绪） |
-| `GET /img/<filename>` | 立绘文件（带 7 天缓存） |
-| `GET /api/music` | 曲目清单：文件名、展示名、编号（扫描 `data/music/`） |
-| `GET /music/<filename>` | 音频文件（只送 .wav，1 天缓存） |
-| `GET /api/history/<charid>` | 该角色的历史档案（图片地址 + 描述）；没有则 `found: false` |
-| `GET /history/<filename>` | 历史图片（只从 `data/history/pic/` 送） |
+| `/` | 五个独立分区：角色、性格插件、知性框架、敌人、阿兹班石；顶部搜索框按当前分区查询 |
+| `/?cat=plugin&q=...` 等 | `cat` 选择分区，`q` 保存关键词；插件、框架按基础名合并档位，敌人按基础名合并型号 |
+| `/?nation=...&body=...&arms=...&ammo=...&rarity=...&sort=hp&dir=desc` | 角色库筛选、面板排序；条件写入 URL，可复制链接分享 |
+| `/c/<charid>` | 角色详情：变体切换、职能切换、面板实时计算、技能与立绘展示；可显示已有历史档案 |
+| `/stats` | 格纳库统计图表页 |
+| `/help` | 内置使用帮助、数据来源和面板口径说明 |
+| `GET /api/search?q=` | 按角色名/编号、机体名/编号和机体三类技能名模糊搜索 |
+| `GET /api/character/<charid>` | 返回单个角色的机体、职能、技能、立绘映射和弹药数据 |
+| `GET /api/overview` | 首页数据规模与 CSV 驱动表的就绪状态 |
+| `GET /api/stats` | 角色、机体、弹药和专属阿兹班石的统计数据 |
+| `GET /api/jobs`、`/api/plugins`、`/api/frameworks`、`/api/enemies`、`/api/azbans` | 各类字典数据及分组条目 |
+| `GET /api/skill?name=` | 查询阿兹班石技能效果（需先初始化 `azban_skills`） |
+| `GET /api/music`、`GET /music/<filename>` | 返回曲目列表并提供 mp3 音频 |
+| `GET /api/history/<charid>`、`GET /history/<filename>` | 查询角色历史档案及其图片 |
+| `/img/`、`/enemy_art/`、`/bg/`、`/nation/` | 提供立绘、敌人贴图、页面背景和学联背景静态文件 |
 
-**背景音乐播放器**：左下角一个悬浮的 `♪` 按钮，点开是抽屉式曲目列表（可关闭）。
-曲目按「编号_名称.wav」排序，列表里只显示名称；点一首就开始播放，再点「暂停 / 播放」控制。
-音频和立绘一样**不入库**——56 个 wav 放 `data/music/`，后端扫描目录给前端一份清单。
+**白天 / 黑夜主题与背景**：顶部按钮切换主题，选择保存在浏览器本地；页面从对应主题的背景图中随机选图，角色详情也会按学联使用背景图。
 
-**角色历史档案**：详情页底部多一块「历史」，一张图片 + 一段描述。
-数据在 `data/history/`，图片 `pic/DOLxxxx.jpg`、描述 `txt/DOLxxxx.txt`，**文件名就是角色ID**。
-目前只写了 28 个角色，**没有对应文件的角色这一块整个不显示**（前端拿到 `found: false` 就不渲染），
-所以不会出现空白框。
+**背景音乐播放器**：左下角 `♪` 按钮打开曲目抽屉。曲目从 `data/music/` 扫描，当前仓库有 62 个 mp3，按文件名前缀排序；可选择曲目、播放或暂停。切换页面时会尝试恢复曲目和播放进度，状态保存在当前浏览器会话中。
+
+**角色历史档案**：详情页底部按角色 ID（如 `DOL1001`）查找 `data/history/pic/` 图片和 `data/history/txt/` 文字；当前目录有 227 张图片、237 份文字。图片和文字可分别存在，角色没有任何对应文件时整块不显示。档案内容标注来源为维基百科。
 
 详情页的交互：
 
@@ -211,8 +181,9 @@ set ARMSBANK_IMAGE_DIR=C:\path\to\arms_images\images
 - **框架**：固定 5 格插槽，每格标它**限定装哪一类插件**（`0` = 不限类型，任选）；下面是**升级阶梯**——第 Ⅰ/Ⅱ/Ⅲ 级各自要求「某类插件的等级累计到多少」，插满够数就升级，级数上限 = 阶梯行数。再往下是附带被动技能名和完整的被动效果文本。
 - **敌人**：以上三类之外还有一个「敌人」分区，495 组 / 5265 条（同名不同 Lv 合成一张卡，卡上标「N 型」和最高 Lv）。搜索**只匹配名称**（子串，不分大小写）。抽屉里是战斗贴图 + 9 项数值（生命值/装甲/机动/对地火力/对空火力/命中/贯通/幸运/反应值）+ 主动/被动技能（名字、AP/CP、描述），顶部「型号」下拉切 Lv。
 - **阿兹班石**：74 组 / 90 条。通用石在卡上标「体型 + 兵种」（如「重型 · 战斗机」），专属石标「专属 · 角色名」；同名不同档（`LF-α/β/θ型`）合成一张卡，卡上标「N 型」。抽屉里用 α/β/θ 按钮切档，下面是 11 项属性加成、替换技能（`旧 → 新`）、新增技能，以及「专属：某机体」/「通用：某体型某兵种」的适用范围。**技能名可以直接点**——旧技能、新技能、新增技能都能点，点一下就地展开效果原文（带 AP / CP / 伤害 / 目标），再点收起；效果原文存在 `azban_skills` 表里（由 `sql/06_azban_skills.sql` 建）。
-- **角色库分组筛选**：只有角色分区顶部有筛选条，四个维度 **学联 / 体型 / 兵种 / 弹药**。点其中一个维度会展开它的取值（每个值后面是当前结果里符合条件的角色数），点某个值，下面的卡片立刻只剩这类角色；再点别的维度可以继续叠加，范围越缩越小。选中的维度会变蓝并显示当前值，右侧出现「清除筛选」一键回到全部；点空白处收起展开的面板。筛选条件会写进地址栏（`?nation=红十月同盟学联`），直接分享就是这个筛选视图。
-  搜索与筛选是叠加关系：先按关键词搜，再在结果里按维度缩小；清掉筛选不会清掉搜索词。角色分区一次取满 600 条（266 个角色全在手里），所以筛选、计数都是即时的，不再发请求。
+- **角色库分组筛选**：角色分区支持五个维度：学联、体型、兵种、弹药和星级；各维度可组合使用，菜单显示当前结果中的匹配数。筛选与关键词搜索叠加，筛选和排序都在已取回的角色结果上即时完成。
+- **角色库排序**：可按生命、装甲、机动、对地火力、对空火力、命中或贯通排序，并切换升序/降序。排序使用角色默认展示机体与职能计算出的面板值；缺少面板数据的角色排在最后。
+- **链接与返回**：关键词、分区、筛选条件、排序字段和方向会同步到地址栏。打开角色详情时保留当前查询参数，浏览器回退和详情页「← 返回搜索」都会返回相同的筛选与排序状态。
 
 ---
 
@@ -254,11 +225,11 @@ set ARMSBANK_IMAGE_DIR=C:\path\to\arms_images\images
 
 ---
 
-## 八、SQL 一览（作业要求「用到数据库」的部分）
+## 八、SQL 与数据库实现
 
-**建表脚本**：`sql/01~05`。
+**数据库初始化脚本**位于 `backend/sql/`：`01`–`07` 分别覆盖基础表、兵装、立绘、机体技能、插件/框架、阿兹班石技能以及数据溯源。基础表也可用 `backend/bootstrap.py` 从 CSV 初始化，CSV 驱动的补充表由应用按需建立。
 
-**应用内嵌 SQL**（`app.py`，共 28 处 `SELECT`、3 处 `LEFT JOIN`、4 处 `CREATE TABLE`、4 处 `INSERT … ON CONFLICT`）：
+**实现位置**：SQL 查询与 CSV 补表在 `backend/app.py`，基础表初始化在 `backend/bootstrap.py`；筛选和排序交互在 `frontend/templates/index.html`，详情页面板计算在 `frontend/templates/character.html`。
 
 | SQL 技术 | 用在哪 |
 | --- | --- |
@@ -388,30 +359,30 @@ CREATE INDEX characters_name_trgm ON characters USING gin (name gin_trgm_ops);
 | 复合主键 | `arms_jobs(armsid, jobid)` | 机体 → 职能的关联 |
 | 普通索引 | `arms(charid)` | 按角色取全部机体（原型/改型/特改型） |
 
-## 十、数据表清单（14 张）
+## 十、数据表清单（14 张业务表 + 2 张溯源表）
 
 ### 总览
 
 | # | 表名 | 含义 | 行数 | 谁建的 |
 | --- | --- | --- | --- | --- |
-| 1 | `characters` | 角色 | 266 | `sql/01_schema_base.sql` |
-| 2 | `arms` | 机体（本体值） | 552 | `sql/01_schema_base.sql` |
-| 3 | `jobs` | 职能（百分比 / 定值） | 28 | `sql/01_schema_base.sql` |
-| 4 | `arms_jobs` | 机体 × 可用职能 | 1179 | `sql/01_schema_base.sql`（从 `arms.available_job_ids` 派生） |
-| 5 | `arms_equip` | 兵装值 | 552 | `sql/02_arms_equip.sql`（缺失时应用也会补建） |
-| 6 | `arms_images` | 立绘文件名 | 552 | `sql/03_arms_images.sql`（同上） |
-| 7 | `arms_skills` | 机体技能 | 6833 | `sql/04_arms_skills.sql`（同上） |
-| 8 | `plugins` | 性格插件档位 | 75 | `sql/05_plugins_frameworks.sql`（CSV 驱动，可自动建） |
-| 9 | `frameworks` | 知性框架档位 | 109 | `sql/05_plugins_frameworks.sql`（同上） |
-| 10 | `enemies` | 敌人型号 | 5265 | 启动自动建（`data/armsbank_敌人表.csv`） |
-| 11 | `enemy_skills` | 敌人技能字典 | 2052 | 启动自动建（`data/armsbank_敌人技能表.csv`） |
-| 12 | `azbans` | 阿兹班石 | 90 | 启动自动建（`data/armsbank_阿兹班石表.csv`） |
-| 13 | `arms_ammo` | 机体 × 弹药 | 730 | 启动自动建（`data/armsbank_机体弹药表.csv`） |
-| 14 | `azban_skills` | 阿兹班石技能效果 | 317 | `sql/06_azban_skills.sql` |
+| 1 | `characters` | 角色 | 266 | `backend/sql/01_schema_base.sql` / `backend/bootstrap.py` |
+| 2 | `arms` | 机体（本体值） | 552 | 同上 |
+| 3 | `jobs` | 职能（百分比 / 定值） | 28 | 同上 |
+| 4 | `arms_jobs` | 机体 × 可用职能 | 1179 | 同上（从 `arms.available_job_ids` 派生） |
+| 5 | `arms_equip` | 兵装值 | 552 | `backend/sql/02_arms_equip.sql` 或应用按 CSV 补建 |
+| 6 | `arms_images` | 立绘文件名 | 552 | `backend/sql/03_arms_images.sql` 或应用按 CSV 补建 |
+| 7 | `arms_skills` | 机体技能 | 6833 | `backend/sql/04_arms_skills.sql` 或应用按 CSV 补建 |
+| 8 | `plugins` | 性格插件档位 | 75 | `backend/sql/05_plugins_frameworks.sql` 或应用按 CSV 补建 |
+| 9 | `frameworks` | 知性框架档位 | 109 | 同上 |
+| 10 | `enemies` | 敌人型号 | 5265 | 应用按 `data/armsbank_敌人表.csv` 补建 |
+| 11 | `enemy_skills` | 敌人技能字典 | 2052 | 应用按 `data/armsbank_敌人技能表.csv` 补建 |
+| 12 | `azbans` | 阿兹班石 | 90 | 应用按 `data/armsbank_阿兹班石表.csv` 补建 |
+| 13 | `arms_ammo` | 机体 × 弹药 | 730 | 应用按 `data/armsbank_机体弹药表.csv` 补建 |
+| 14 | `azban_skills` | 阿兹班石技能效果 | 317 | `backend/sql/06_azban_skills.sql` |
+| 15 | `source` | 数据来源及版本信息 | 1 | `backend/sql/07_source.sql` / `backend/seed_source.py` |
+| 16 | `arms_source` | 机体与来源的对应关系 | 552 | 同上 |
 
-> `enemies` 的 5265 行是 495 个基础名 × 若干等级 / 型号；`azbans` 的 90 条是 15 组通用石（31 条）+ 59 张专属石。
-> 行数以 `data/` 里的 CSV 和 SQL 脚本为准，每个 `sql/*.sql` 结尾都带自检。
-> `azban_skills` 只由 06 脚本建（应用不会自动建它），因为它的数据直接写在 SQL 里，没有对应 CSV。
+> `enemies` 的 5265 行按基础名合并为 495 组；`azbans` 的 90 条合并为 74 组。除 `azban_skills` 与溯源表外，页面使用的数据表均可从 CSV 初始化。只有执行 `06`、`07` 或相应 Python 脚本后，阿兹班石技能表和溯源表才会存在。
 
 ### 字段
 
@@ -483,6 +454,14 @@ CREATE INDEX characters_name_trgm ON characters USING gin (name gin_trgm_ops);
 `name`（技能名，唯一）· `description`（效果原文）· `ap` · `cp` · `damage`（伤害 %）· `target`（目标）
 阿兹班石「替换技能」的新旧名字和「新增技能」都在这里，前端点技能名时按名字查这一行。
 
+#### 15. `source` —— 数据来源（主键 `source_id`）
+
+`source_id` · `name` · `url` · `version` · `license`，记录来源名称、链接、快照版本及使用说明。
+
+#### 16. `arms_source` —— 机体来源关联（复合主键 `(armsid, source_id)`）
+
+`armsid` · `source_id` · `original_id` · `original_url` · `fetched_at`；关联机体与来源，支持记录原始标识及获取时间。
+
 ### 关系
 
 ```
@@ -491,45 +470,50 @@ characters 1 ──< arms 1 ──< arms_jobs >── 1 jobs
                    ├── 1:1 arms_images
                    ├── 1:n arms_skills
                    └── 1:n arms_ammo
+source 1 ──< arms_source >── 1 arms
 jobs / plugins / frameworks / enemies / enemy_skills / azbans   独立字典表
 ```
 
 ### 一条 SQL 核对全库
 
+以下查询适用于完整初始化之后（CSV 驱动的表需先由首页/API 触发补建）：
+
 ```sql
 SELECT 'characters' 表, count(*) 行 FROM characters
-UNION ALL SELECT 'arms',        count(*) FROM arms
-UNION ALL SELECT 'jobs',        count(*) FROM jobs
-UNION ALL SELECT 'arms_jobs',   count(*) FROM arms_jobs
-UNION ALL SELECT 'arms_equip',  count(*) FROM arms_equip
-UNION ALL SELECT 'arms_images', count(*) FROM arms_images
-UNION ALL SELECT 'arms_skills', count(*) FROM arms_skills
-UNION ALL SELECT 'plugins',     count(*) FROM plugins
-UNION ALL SELECT 'frameworks',  count(*) FROM frameworks
-UNION ALL SELECT 'enemies',     count(*) FROM enemies
-UNION ALL SELECT 'enemy_skills',count(*) FROM enemy_skills
-UNION ALL SELECT 'azbans',      count(*) FROM azbans
-UNION ALL SELECT 'arms_ammo',   count(*) FROM arms_ammo
+UNION ALL SELECT 'arms',         count(*) FROM arms
+UNION ALL SELECT 'jobs',         count(*) FROM jobs
+UNION ALL SELECT 'arms_jobs',    count(*) FROM arms_jobs
+UNION ALL SELECT 'arms_equip',   count(*) FROM arms_equip
+UNION ALL SELECT 'arms_images',  count(*) FROM arms_images
+UNION ALL SELECT 'arms_skills',  count(*) FROM arms_skills
+UNION ALL SELECT 'plugins',      count(*) FROM plugins
+UNION ALL SELECT 'frameworks',   count(*) FROM frameworks
+UNION ALL SELECT 'enemies',      count(*) FROM enemies
+UNION ALL SELECT 'enemy_skills', count(*) FROM enemy_skills
+UNION ALL SELECT 'azbans',       count(*) FROM azbans
+UNION ALL SELECT 'arms_ammo',    count(*) FROM arms_ammo
+UNION ALL SELECT 'azban_skills', count(*) FROM azban_skills
+UNION ALL SELECT 'source',       count(*) FROM source
+UNION ALL SELECT 'arms_source',  count(*) FROM arms_source
 ORDER BY 1;
 ```
 
-应为 266 / 552 / 28 / 1179 / 552 / 552 / 6833 / 75 / 109 / 5265 / 2052 / 90 / 730。
+完整数据集预期行数依次为：266 / 552 / 28 / 1179 / 552 / 552 / 6833 / 75 / 109 / 5265 / 2052 / 90 / 730 / 317 / 1 / 552。
 
 ## 十一、数据来源
 
 | 环节 | 内容 |
 | --- | --- |
-| 入口 | `https://arms-bank.com/` → `js/app.js?v=491` |
-| 取数清单 | `js/loader.js` 的 `DATA_NAMES` |
-| 数据源 | `https://data.arms-bank.com/manifest.json`，`generated_at` = 2026-10-25T18:26:21Z，`game_versions.cn` = **1.0.129**（目前只有 CN 服） |
-| 属性算法 | `js/databank.js`：`base_stats()` / `upgrade_stats()` / `equip_stats()` / `character_gates()` / `select_job()` |
-| 展示面板 | `js/ui/database.js` → 角色详情面板（生命值 / 装甲 / 机动 / 对地 / 对空 / 命中 / 贯通 / 幸运 / 反应值 / 暴击概率 / 暴击伤害 / 行动值AP / CP恢复值） |
+| 数据整理 | 以灰烬战线游戏内数据核对字段与数值，并结合 ArmsBank 情报枢纽提供的 JSON 数据整理为本地 CSV 快照 |
+| 上游项目 | [ArmsBank 灰烬战线情报枢纽](https://arms-bank.com/)；本项目不在运行时请求上游服务 |
+| 本地版本记录 | `source` 表记录来源名称、链接和版本；当前初始化脚本使用 `v2026-11`，关联关系保存在 `arms_source` |
+| 面板算法 | `backend/app.py` 与 `frontend/templates/character.html` 按本体值、兵装值和职能修正实时计算；最终面板不落库 |
+| 静态资源 | 立绘、敌人贴图、页面/学联背景、mp3 与历史图文从 `data/` 文件目录读取 |
 
-用到的原始表：`ArmsSet`、`CharacterSet`、`ArmsDataDetail`、`UpgradeSet`、`JobSet`、`SkillSet`、`ImprovementSet`（仅用于确认兵装被排除）。
-共 266 个角色（charid）、552 个机体、28 个在用职能。
+数据是随仓库提供的离线快照，不会自动从游戏或 ArmsBank 更新。更新数据时需要替换/整理 `data/` 中的 CSV，并按项目初始化方式更新数据库。
 
 ## 十二、已知限制
 
 - 只读站点，没有用户系统与增删改界面。
-- 立绘 1091 张 webp（约 127 MB）随项目放在 `data/arms_images/`，项目目录（不含 .venv）约 150 MB。
-- 数据为抓取站点 JSON 后离线清洗的静态快照，站点更新后需要重新生成 CSV。
+- `data/` 静态资源约 0.55 GiB；其中立绘 1091 张 webp 约 127 MB，62 个背景音乐 mp3 约 354 MB。
+- 数据是经游戏内核对并结合 ArmsBank JSON 离线清洗的快照，上游更新后需要重新整理 CSV 并更新数据库。
